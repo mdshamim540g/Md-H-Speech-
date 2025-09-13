@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Red Babul Game</title>
+<style>
+/* CSS শুরু */
+body {
+    margin: 0;
+    padding: 0;
+    font-family: Arial, sans-serif;
+    background: #87ceeb;
+    overflow: hidden;
+}
+
+#gameArea {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    background: #87ceeb;
+    overflow: hidden;
+}
+
+#player {
+    position: absolute;
+    width: 50px;
+    height: 50px;
+    background: red;
+    border-radius: 50%;
+    bottom: 100px;
+    left: 50px;
+    z-index: 2;
+}
+
+.obstacle {
+    position: absolute;
+    width: 50px;
+    height: 50px;
+    background: black;
+    border-radius: 5px;
+}
+
+.coin {
+    position: absolute;
+    width: 25px;
+    height: 25px;
+    background: gold;
+    border-radius: 50%;
+    z-index: 1;
+}
+
+#scoreBoard {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    font-size: 24px;
+    color: #000;
+}
+</style>
+</head>
+<body>
+    <div id="gameArea">
+        <div id="player"></div>
+    </div>
+    <div id="scoreBoard">Score: <span id="score">0</span></div>
+
+    <!-- অডিও ফাইল (পরে আলাদাভাবে যুক্ত করতে হবে) -->
+    <audio id="jumpSound" src="jump.mp3"></audio>
+    <audio id="coinSound" src="coin.mp3"></audio>
+    <audio id="gameOverSound" src="gameover.mp3"></audio>
+
+<script>
+// JavaScript শুরু
+const player = document.getElementById('player');
+const gameArea = document.getElementById('gameArea');
+const scoreElem = document.getElementById('score');
+
+const jumpSound = document.getElementById('jumpSound');
+const coinSound = document.getElementById('coinSound');
+const gameOverSound = document.getElementById('gameOverSound');
+
+let playerX = 50;
+let playerY = 100;
+let velocityY = 0;
+let gravity = 0.8;
+let jumpPower = -15;
+let isJumping = false;
+let score = 0;
+
+let keys = { left: false, right: false, up: false };
+
+// কীবোর্ড ইভেন্ট
+window.addEventListener('keydown', e => {
+    if(e.key === "ArrowLeft") keys.left = true;
+    if(e.key === "ArrowRight") keys.right = true;
+    if(e.key === "ArrowUp") keys.up = true;
+});
+window.addEventListener('keyup', e => {
+    if(e.key === "ArrowLeft") keys.left = false;
+    if(e.key === "ArrowRight") keys.right = false;
+    if(e.key === "ArrowUp") keys.up = false;
+});
+
+// মোবাইল টাচ কন্ট্রোল
+window.addEventListener('touchstart', e => {
+    let touchX = e.touches[0].clientX;
+    if(touchX < window.innerWidth/2) keys.left = true;
+    else keys.right = true;
+    keys.up = true;
+});
+window.addEventListener('touchend', e => {
+    keys.left = false;
+    keys.right = false;
+    keys.up = false;
+});
+
+// বাধা ও কয়েন
+let obstacles = [];
+let coins = [];
+
+// বাধা তৈরি
+function createObstacle() {
+    const obs = document.createElement('div');
+    obs.classList.add('obstacle');
+    obs.style.left = Math.random() * (window.innerWidth - 50) + 'px';
+    obs.style.top = -50 + 'px';
+    gameArea.appendChild(obs);
+    obstacles.push(obs);
+}
+
+// কয়েন তৈরি
+function createCoin() {
+    const coin = document.createElement('div');
+    coin.classList.add('coin');
+    coin.style.left = Math.random() * (window.innerWidth - 25) + 'px';
+    coin.style.top = -25 + 'px';
+    gameArea.appendChild(coin);
+    coins.push(coin);
+}
+
+// গেম লুপ
+function updateGame() {
+    // প্লেয়ার মুভমেন্ট
+    if(keys.left) playerX -= 5;
+    if(keys.right) playerX += 5;
+
+    // গ্রাভিটি
+    velocityY += gravity;
+    playerY += velocityY;
+
+    // লাফ
+    if(keys.up && !isJumping){
+        velocityY = jumpPower;
+        isJumping = true;
+        jumpSound.play();
+    }
+
+    // গ্রাউন্ড কোলিশন
+    if(playerY > window.innerHeight - 50){
+        playerY = window.innerHeight - 50;
+        velocityY = 0;
+        isJumping = false;
+    }
+
+    player.style.left = playerX + 'px';
+    player.style.top = playerY + 'px';
+
+    // বাধা মুভমেন্ট
+    obstacles.forEach((obs, index) => {
+        let obsY = parseFloat(obs.style.top);
+        obsY += 5;
+        obs.style.top = obsY + 'px';
+
+        const playerRect = player.getBoundingClientRect();
+        const obsRect = obs.getBoundingClientRect();
+        if(playerRect.right > obsRect.left && playerRect.left < obsRect.right &&
+           playerRect.bottom > obsRect.top && playerRect.top < obsRect.bottom){
+            gameOverSound.play();
+            alert("Game Over!");
+            location.reload();
+        }
+
+        if(obsY > window.innerHeight){
+            obs.remove();
+            obstacles.splice(index,1);
+            score += 1;
+            scoreElem.innerText = score;
+        }
+    });
+
+    // কয়েন মুভমেন্ট
+    coins.forEach((coin, index) => {
+        let coinY = parseFloat(coin.style.top);
+        coinY += 5;
+        coin.style.top = coinY + 'px';
+
+        const playerRect = player.getBoundingClientRect();
+        const coinRect = coin.getBoundingClientRect();
+        if(playerRect.right > coinRect.left && playerRect.left < coinRect.right &&
+           playerRect.bottom > coinRect.top && playerRect.top < coinRect.bottom){
+            coinSound.play();
+            score += 5;
+            scoreElem.innerText = score;
+            coin.remove();
+            coins.splice(index,1);
+        }
+
+        if(coinY > window.innerHeight){
+            coin.remove();
+            coins.splice(index,1);
+        }
+    });
+
+    // র্যান্ডম সৃষ্টি
+    if(Math.random() < 0.02) createObstacle();
+    if(Math.random() < 0.01) createCoin();
+
+    // স্ক্রিনের ভেতরে রাখা
+    if(playerX < 0) playerX = 0;
+    if(playerX > window.innerWidth - 50) playerX = window.innerWidth - 50;
+
+    requestAnimationFrame(updateGame);
+}
+
+updateGame();
+</script>
+</body>
+</html>
